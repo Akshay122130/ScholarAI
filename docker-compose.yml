@@ -1,0 +1,56 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ai-teacher-backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./logs:/app/logs
+    environment:
+      - USE_OPENAI=${USE_OPENAI:-false}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - LOCAL_EMBEDDING_MODEL=${LOCAL_EMBEDDING_MODEL:-sentence-transformers/all-MiniLM-L6-v2}
+      - VECTOR_DB_TYPE=${VECTOR_DB_TYPE:-chromadb}
+      - CHROMA_PERSIST_DIRECTORY=/app/data/vector_db
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - BACKEND_HOST=0.0.0.0
+      - BACKEND_PORT=8000
+    networks:
+      - ai-teacher-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ai-teacher-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+    networks:
+      - ai-teacher-network
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+networks:
+  ai-teacher-network:
+    driver: bridge
+
+volumes:
+  data:
+  models:
+  logs:
